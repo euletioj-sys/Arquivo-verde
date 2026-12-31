@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arqueiro Verde</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #102a20;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 960px;
+  margin: auto;
+  padding: 10px;
+}
+
+.top {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.stat {
+  background: #09251d;
+  border: 2px solid #8bd7ff;
+  border-radius: 12px;
+  padding: 10px;
+  font-weight: bold;
+}
+
+.game {
+  position: relative;
+  border: 3px solid #8bd7ff;
+  border-radius: 15px;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+}
+
+button {
+  border: none;
+  border-radius: 12px;
+  padding: 14px 22px;
+  margin: 8px;
+  background: #29a84a;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+#message {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: #001b18bb;
+  place-items: center;
+  font-size: 30px;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="wrap">
+
+<h1>🏹 ARQUEIRO VERDE</h1>
+
+<div class="top">
+<div class="stat">❤️ Vidas: <b id="lives">3</b></div>
+<div class="stat">⭐ Pontos: <b id="score">0</b></div>
+<div class="stat">🏹 Nível: <b id="level">1</b></div>
+<div class="stat">⏱️ <b id="time">60</b>s</div>
+</div>
+
+<div class="game">
+<canvas id="c" width="900" height="520"></canvas>
+<div id="message"></div>
+</div>
+
+<p>Arraste no ecrã para apontar e solte para disparar!</p>
+
+<button id="shoot">🏹 ATIRAR</button>
+<button id="restart">🔄 RECOMEÇAR</button>
+
+</div>
+
+<script>
+const c = document.getElementById("c");
+const ctx = c.getContext("2d");
+
+let score = 0;
+let lives = 3;
+let level = 1;
+let time = 60;
+let arrows = [];
+let aim = {x:650,y:260};
+let drag = false;
+let over = false;
+let last = 0;
+let timer = 0;
+let targetY = 260;
+let targetDir = 1;
+
+function hud() {
+  document.getElementById("score").textContent = score;
+  document.getElementById("lives").textContent = lives;
+  document.getElementById("level").textContent = level;
+  document.getElementById("time").textContent = time;
+}
+
+function reset() {
+  score = 0;
+  lives = 3;
+  level = 1;
+  time = 60;
+  arrows = [];
+  over = false;
+  timer = 0;
+  document.getElementById("message").style.display = "none";
+  hud();
+}
+
+function end(msg) {
+  over = true;
+  const box = document.getElementById("message");
+  box.innerHTML = msg + "<br><small>Carrega em RECOMEÇAR</small>";
+  box.style.display = "grid";
+}
+
+function point(e) {
+  const r = c.getBoundingClientRect();
+  return {
+    x:(e.clientX-r.left)*c.width/r.width,
+    y:(e.clientY-r.top)*c.height/r.height
+  };
+}
+
+function shoot() {
+  if (over) return;
+
+  const dx = aim.x - 150;
+  const dy = aim.y - 280;
+  const angle = Math.atan2(dy,dx);
+
+  arrows.push({
+    x:160,
+    y:280,
+    vx:Math.cos(angle)*12,
+    vy:Math.sin(angle)*12,
+    rot:angle
+  });
+}
+
+c.addEventListener("pointerdown", e => {
+  drag = true;
+  aim = point(e);
+  c.setPointerCapture(e.pointerId);
+});
+
+c.addEventListener("pointermove", e => {
+  if(drag) aim = point(e);
+});
+
+c.addEventListener("pointerup", () => {
+  if(drag) shoot();
+  drag = false;
+});
+
+document.getElementById("shoot").onclick = shoot;
+document.getElementById("restart").onclick = reset;
+
+// CENÁRIO
+function bg() {
+  let g = ctx.createLinearGradient(0,0,0,520);
+  g.addColorStop(0,"#48baf1");
+  g.addColorStop(1,"#c8f3a2");
+
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,900,520);
+
+  ctx.fillStyle = "#4c9b59";
+
+  for(let i=0;i<8;i++) {
+    ctx.beginPath();
+    ctx.arc(i*140-20,270+(i%2)*25,100,Math.PI,0);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#236b35";
+  ctx.fillRect(0,420,900,100);
+
+  ctx.fillStyle = "#43b847";
+  ctx.fillRect(0,420,900,18);
+}
+
+// PERSONAGEM
+function archer() {
+  ctx.save();
+  ctx.translate(145,280);
+
+  // Capa
+  ctx.fillStyle = "#164b29";
+  ctx.beginPath();
+  ctx.moveTo(-45,-5);
+  ctx.lineTo(-90,95);
+  ctx.lineTo(-15,80);
+  ctx.closePath();
+  ctx.fill();
+
+  // Corpo
+  ctx.fillStyle = "#188b36";
+  ctx.beginPath();
+  ctx.ellipse(0,15,34,52,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Pernas
+  ctx.fillStyle = "#14572a";
+  ctx.fillRect(-25,48,18,54);
+  ctx.fillRect(12,48,18,54);
+
+  // Botas
+  ctx.fillStyle = "#52351e";
+  ctx.fillRect(-30,95,28,12);
+  ctx.fillRect(10,95,28,12);
+
+  // Cabeça
+  ctx.fillStyle = "#f1c18b";
+  ctx.beginPath();
+  ctx.arc(0,-42,26,0,Math.PI*2);
+  ctx.fill();
+
+  // Capuz verde
+  ctx.fillStyle = "#08752a";
+  ctx.beginPath();
+  ctx.moveTo(-30,-45);
+  ctx.lineTo(-15,-83);
+  ctx.lineTo(28,-65);
+  ctx.lineTo(30,-35);
+  ctx.closePath();
+  ctx.fill();
+
+  // Olhos
+  ctx.fillStyle = "#111";
+  ctx.fillRect(4,-47,17,5);
+
+  // Arco
+  ctx.strokeStyle = "#a5e8ff";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(40,0,48,-1.2,1.2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// ALVO
+function target() {
+  ctx.save();
+  ctx.translate(720,targetY);
+
+  ctx.fillStyle = "#75421f";
+  ctx.fillRect(-8,45,16,85);
+
+  const colors = [
+    ["#fff",66],
+    ["#111",54],
+    ["#168de0",42],
+    ["#e73530",29],
+    ["#ffe22b",15]
+  ];
+
+  for(const [color,radius] of colors) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0,0,radius,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// FLECHA
+function drawArrow(a) {
+  ctx.save();
+  ctx.translate(a.x,a.y);
+  ctx.rotate(a.rot);
+
+  ctx.strokeStyle = "#75421f";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-15,0);
+  ctx.lineTo(18,0);
+  ctx.stroke();
+
+  ctx.fillStyle = "#ddd";
+  ctx.beginPath();
+  ctx.moveTo(18,0);
+  ctx.lineTo(9,-5);
+  ctx.lineTo(9,5);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// MOTOR DO JOGO
+function frame(ts) {
+  let dt = Math.min((ts-last)/1000 || 0,0.05);
+  last = ts;
+
+  if(!over) {
+    timer += dt;
+
+    if(timer >= 1) {
+      timer = 0;
+      time--;
+      hud();
+
+      if(time <= 0) end("⏰ TEMPO ESGOTADO!");
+    }
+
+    targetY += targetDir*(25+level*5)*dt;
+
+    if(targetY > 330 || targetY < 190) {
+      targetDir *= -1;
+    }
+
+    for(let a of arrows) {
+      a.x += a.vx;
+      a.y += a.vy;
+      a.vy += 0.12;
+
+      if(Math.hypot(a.x-720,a.y-targetY)<62) {
+        score += 10;
+        level = 1+Math.floor(score/50);
+        a.x = 1000;
+        hud();
+
+      } else if(a.x>900 || a.y>520 || a.y<0) {
+        a.x = 1000;
+        lives--;
+        hud();
+
+        if(lives<=0) end("💚 FIM DE JOGO!");
+      }
+    }
+
+    arrows = arrows.filter(a => a.x<950);
+  }
+
+  bg();
+  target();
+  archer();
+
+  arrows.forEach(drawArrow);
+
+  if(drag) {
+    ctx.setLineDash([7,9]);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(165,280);
+    ctx.lineTo(aim.x,aim.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+hud();
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>
